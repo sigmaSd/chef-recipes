@@ -1,0 +1,29 @@
+# Every recipe is type-checked against Chef's master, so that a change there that breaks one is seen before the recipe
+# has a new version to build. No recipe runs here.
+name: Types
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "38 */6 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: types-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  types:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/chef
+      # inside Chef's folder, whose tsconfig.json says what "chef" is
+      - run: |
+          cp -r recipes chef/published
+          echo '{ "extends": "./tsconfig.json", "include": ["published"] }' > chef/published.json
+          pnpm --dir chef exec tsc -p published.json
